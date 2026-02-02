@@ -1,0 +1,210 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>Admin - {{ restaurant.name }}</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+
+<body>
+
+  <header class="animated-header">
+    <h1>{{ restaurant.name }} <span class="subtle" style="font-weight:400; font-size: 0.8em; color: var(--text-muted);">Admin Panel</span></h1>
+    <div class="header-actions">
+      <a href="/{{ slug }}" target="_blank">View Live Menu &nearr;</a>
+      <a href="{{ url_for('admin_analytics', slug=slug) }}">Analytics</a>
+      <a href="{{ url_for('admin_logout') }}" style="color: var(--danger)">Logout</a>
+      <select id="themeSelect" title="Theme" aria-label="Theme selector">
+        <option value="default" {% if restaurant.get('theme', 'default') != 'traditional' %}selected{% endif %}>Default</option>
+        <option value="traditional" {% if restaurant.get('theme') == 'traditional' %}selected{% endif %}>Traditional — modern touch</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="filters">
+      <input type="text" id="searchInput" class="search-bar" placeholder="Search menu items or categories...">
+    </div>
+
+    <div id="items">
+      {% for item in restaurant.menu %}
+      <div class="item-card" data-index="{{ loop.index0 }}" data-name="{{ item.name|lower }}"
+        data-category="{{ item.category|lower }}">
+        <div class="item-header">
+          <strong class="item-title">{{ item.name }}</strong>
+        </div>
+
+        <div class="form-group">
+          <label>Price (Rs)</label>
+          <input class="price" type="number" value="{{ item.price }}">
+        </div>
+
+        <div class="form-group">
+          <label>Name (Urdu)</label>
+          <input class="name_ur" type="text" value="{{ item.name_ur }}">
+        </div>
+
+        <div class="form-group">
+          <label>Image URL</label>
+          <input class="image_url" type="text" value="{{ item.image_url }}">
+        </div>
+
+        <div class="form-group">
+          <label>Category</label>
+          <input class="category" type="text" value="{{ item.category }}">
+        </div>
+
+        <div class="checkbox-group">
+          <label class="checkbox-label">
+            <input type="checkbox" class="is_available" {% if item.is_available %}checked{% endif %}>
+            Available
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" class="is_chefs_special" {% if item.is_chefs_special %}checked{% endif %}>
+            Chef's Special
+          </label>
+        </div>
+
+        <button class="save-btn">Save Changes</button>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Changes saved successfully</div>
+
+  <script>
+    const slug = '{{ slug }}';
+
+    // Toast Notification
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.style.backgroundColor = isError ? 'var(--danger)' : '#333';
+      toast.classList.add('show');
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+
+    // Search Functionality
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      const term = e.target.value.toLowerCase();
+      document.querySelectorAll('.item-card').forEach(card => {
+        const name = card.dataset.name;
+        const category = card.dataset.category;
+        const match = name.includes(term) || category.includes(term);
+        card.style.display = match ? 'flex' : 'none';
+      });
+    });
+
+    // Update Item API
+    async function updateItem(index, payload) {
+      try {
+        const r = await fetch(`/api/${slug}/item/${index}/update`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        return await r.json();
+      } catch (e) {
+        return { ok: false };
+      }
+    }
+
+    // Bind Events
+    document.querySelectorAll('.item-card').forEach(card => {
+      const idx = card.dataset.index;
+      const btn = card.querySelector('.save-btn');
+
+      btn.addEventListener('click', async () => {
+        const originalText = btn.textContent;
+        btn.textContent = 'Saving...';
+        btn.disabled = true;
+
+        const price = Number(card.querySelector('.price').value);
+        const name_ur = card.querySelector('.name_ur').value;
+        const image_url = card.querySelector('.image_url').value;
+        const category = card.querySelector('.category').value;
+        const is_available = card.querySelector('.is_available').checked;
+        const is_chefs_special = card.querySelector('.is_chefs_special').checked;
+
+        const payload = { price, name_ur, image_url, category, is_available, is_chefs_special };
+
+        const res = await updateItem(idx, payload);
+
+        if (res.ok) {
+          btn.textContent = 'Saved!';
+          btn.classList.add('saved');
+          showToast('Item updated successfully');
+
+          // Update data attributes for search
+          card.dataset.category = category.toLowerCase();
+          // Not updating name in DOM since it's not editable in this form input, but if it were we would update it.
+
+          setTimeout(() => {
+            btn.textContent = originalText;
+            btn.classList.remove('saved');
+            btn.disabled = false;
+          }, 2000);
+        } else {
+          btn.textContent = 'Error';
+          btn.classList.add('error');
+          showToast('Failed to save changes', true);
+          setTimeout(() => {
+            btn.textContent = originalText;
+            btn.classList.remove('error');
+            btn.disabled = false;
+          }, 2000);
+        }
+      });
+    });
+
+    // Entry animations: staggered card entrance + theme toggle
+    document.addEventListener('DOMContentLoaded', () => {
+      const cards = Array.from(document.querySelectorAll('.item-card'));
+      cards.forEach((card, i) => {
+        card.style.animationDelay = `${i * 60}ms`;
+        card.classList.add('animate-in');
+      });
+
+      // Apply server-saved theme and bind selector
+      const themeSelect = document.getElementById('themeSelect');
+      function applyTheme(name) {
+        document.body.classList.toggle('theme-traditional', name === 'traditional');
+        if (themeSelect) themeSelect.value = name === 'traditional' ? 'traditional' : 'default';
+      }
+      // Use server-provided theme if present; fallback to 'default'
+      const serverTheme = '{{ restaurant.get("theme", "default") }}';
+      applyTheme(serverTheme);
+
+      if (themeSelect) {
+        themeSelect.addEventListener('change', async (e) => {
+          const val = e.target.value;
+          try {
+            const res = await fetch(`/api/${slug}/theme`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ theme: val })
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              applyTheme(val);
+              showToast('Theme saved');
+            } else {
+              showToast(data.error || 'Theme save failed', true);
+            }
+          } catch (err) {
+            showToast('Network error', true);
+          }
+        });
+      }
+
+      // small micro-animation when save completes is handled via CSS .saved animation
+    });
+  </script>
+</body>
+
+</html>

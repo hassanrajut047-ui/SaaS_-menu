@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>{{ restaurant.name }} Menu</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <style>
+        /* Theme variables: default and a traditional theme override */
+        :root { --primary: #25D366; --bg: #ffffff; --text: #111; }
+        .theme-traditional { --primary: #8b5e3c; --bg: #fff9f2; --text: #2b2b2b; }
+
+        body { font-family: Arial; padding: 12px; max-width:800px; margin:0 auto; background: var(--bg); color: var(--text); }
+        header { text-align:center; padding:10px 0 }
+        h1 { margin: 0 }
+        .lang-toggle { position: absolute; right: 16px; top: 16px }
+        .dish { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #eee }
+        .dish img { width:80px; height:60px; object-fit:cover; border-radius:6px }
+        .dish .info { flex:1 }
+        .chefs { color: gold; font-weight:bold; margin-left:8px }
+        .unavailable { opacity:0.5 }
+        .order { text-align:center; margin:18px 0 }
+        a.button { background: var(--primary); color: white; padding:12px 18px; display:inline-block; border-radius:6px; text-decoration:none }
+    </style>
+</head>
+<body class="{% if restaurant.get('theme') == 'traditional' %}theme-traditional{% endif %}">
+
+<header>
+    <h1>{{ restaurant.name }}</h1>
+    <small>📍 Fresh • Live prices • Contactless</small>
+    <div class="lang-toggle">
+        <button id="to_en">EN</button>
+        <button id="to_ur">اردو</button>
+    </div>
+</header>
+
+<section id="menu-list">
+    {% for item in restaurant.menu %}
+    {% if item.is_available %}
+    <div class="dish" data-index="{{ loop.index0 }}">
+        {% if item.image_url %}
+        <img src="{{ item.image_url }}" alt="{{ item.name }}">
+        {% endif %}
+        <div class="info">
+            <div class="title"><span class="name_en">{{ item.name }}</span><span class="name_ur" style="display:none">{{ item.name_ur }}</span>{% if item.is_chefs_special %}<span class="chefs"> ⭐ Chef's Special</span>{% endif %}</div>
+            <div class="price">Rs <span class="price-num">{{ item.price }}</span></div>
+            <div class="category" style="color:#777; font-size:12px">{{ item.category }}</div>
+        </div>
+        <div>
+            <a class="button order-item" href="#" data-index="{{ loop.index0 }}" data-name="{{ item.name }}">Order</a>
+        </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+</section>
+
+<div style="text-align:center; margin-top:20px;">
+    <img src="/{{ qr_image }}" width="180">
+</div>
+
+<div class="order">
+    <a class="button" id="wa_link" href="https://wa.me/{{ restaurant.whatsapp }}?text=Hello%20I%20want%20to%20order%20from%20{{ restaurant.name|replace(' ', '%20') }}">Order on WhatsApp</a>
+</div>
+
+<script>
+const slug = '{{ request.path.strip('/') }}'
+// per-item order buttons: record click then redirect to WhatsApp
+document.querySelectorAll('.order-item').forEach(btn=>{
+  btn.addEventListener('click', async (e)=>{
+    e.preventDefault();
+    const idx = btn.dataset.index;
+    const name = encodeURIComponent(btn.dataset.name);
+    try{
+      await fetch(`/api/${slug}/item/${idx}/click`, {method:'POST'});
+    }catch(e){console.warn('analytics failed', e)}
+    window.location = `https://wa.me/{{ restaurant.whatsapp }}?text=I%20want%20to%20order%20${name}%20from%20{{ restaurant.name|replace(' ', '%20') }}`
+  })
+})
+
+// track generic top-order button
+const waLink = document.getElementById('wa_link')
+waLink && waLink.addEventListener('click', async (e)=>{
+  try{ await fetch(`/api/${slug}/click`, {method:'POST'}) }catch(e){console.warn('analytics failed', e)}
+})
+</script>
+
+<hr>
+<p style="text-align:center; color:#777; font-size:14px;">
+    <a href="/admin/{{ request.path.strip('/') }}">Admin Panel</a> • Powered by QR Menu
+</p>
+
+<script>
+// Language toggle
+const toEn = document.getElementById('to_en')
+const toUr = document.getElementById('to_ur')
+
+toEn.addEventListener('click', ()=>{
+    document.querySelectorAll('.name_en').forEach(e=>e.style.display='inline')
+    document.querySelectorAll('.name_ur').forEach(e=>e.style.display='none')
+})
+
+toUr.addEventListener('click', ()=>{
+    document.querySelectorAll('.name_en').forEach(e=>e.style.display='none')
+    document.querySelectorAll('.name_ur').forEach(e=>e.style.display='inline')
+})
+</script>
+
+</body>
+</html>

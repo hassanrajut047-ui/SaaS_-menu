@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta charset="utf-8">
+  <title>Analytics - {{ restaurant.name }}</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+</head>
+
+<body>
+  <header>
+    <h1>Analytics <span style="font-weight:400; font-size: 0.8em; color: var(--text-muted);">{{ restaurant.name
+        }}</span></h1>
+    <div class="header-actions">
+      <a href="/admin/{{ slug }}">Back to Admin</a>
+    </div>
+  </header>
+
+  <div class="container">
+    <h3>Summary for {{ report.month }}/{{ report.year }}</h3>
+
+    <div style="display:flex; flex-wrap:wrap; gap:20px; margin-bottom:30px;">
+      <div class="stat-card">
+        <div class="stat-value">{{ report.scans }}</div>
+        <div class="stat-label">Total Scans</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">{{ report.clicks }}</div>
+        <div class="stat-label">Total Clicks</div>
+      </div>
+    </div>
+
+    <h3>Top Clicked Items</h3>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 80px;">Rank</th>
+            <th>Item Name</th>
+            <th style="width: 120px;">Clicks</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for it in report.top_items %}
+          <tr>
+            <td>#{{ loop.index }}</td>
+            <td>{{ it.name }}</td>
+            <td>{{ it.clicks }}</td>
+          </tr>
+          {% endfor %}
+          {% if report.top_items|length == 0 %}
+          <tr>
+            <td colspan="3" style="text-align:center; color: var(--text-muted);">No click data available yet</td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</body>
+
+</html>
